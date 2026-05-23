@@ -16,48 +16,71 @@ def write_log(message):
             f"[{timestamp}] {message}\n"
         )
 
-# Port scanner function
-def scan_ports(target):
+# Banner grabbing function
+def grab_banner(target_ip, port):
 
-    # Common ports dictionary
-    common_ports = {
-        20: "FTP Data",
-        21: "FTP",
-        22: "SSH",
-        23: "Telnet",
-        25: "SMTP",
-        53: "DNS",
-        80: "HTTP",
-        110: "POP3",
-        139: "NetBIOS",
-        143: "IMAP",
-        443: "HTTPS",
-        445: "SMB",
-        3306: "MySQL"
-    }
+    try:
+
+        scanner = socket.socket(
+            socket.AF_INET,
+            socket.SOCK_STREAM
+        )
+
+        scanner.settimeout(2)
+
+        scanner.connect((target_ip, port))
+
+        banner = scanner.recv(1024)
+
+        scanner.close()
+
+        return banner.decode().strip()
+
+    except:
+
+        return "No banner"
+
+# Port scanner function
+def scan_ports(target, start_port, end_port):
+
+    try:
+
+        # Resolve hostname
+        target_ip = socket.gethostbyname(target)
+
+        print(
+            Fore.CYAN +
+            f"\nTarget IP: {target_ip}"
+        )
+
+    except:
+
+        print(
+            Fore.RED +
+            "\nCould not resolve hostname!"
+        )
+
+        return
 
     print(
         Fore.CYAN +
-        f"\nScanning Target: {target}\n"
+        f"\nScanning ports {start_port}-{end_port}...\n"
     )
 
-    # Loop through ports
-    for port, service in common_ports.items():
+    # Scan ports
+    for port in range(start_port, end_port + 1):
 
         try:
 
-            # Create socket
             scanner = socket.socket(
                 socket.AF_INET,
                 socket.SOCK_STREAM
             )
 
-            # Timeout
             scanner.settimeout(1)
 
-            # Attempt connection
             result = scanner.connect_ex(
-                (target, port)
+                (target_ip, port)
             )
 
             # Open port
@@ -65,14 +88,28 @@ def scan_ports(target):
 
                 print(
                     Fore.GREEN +
-                    f"[OPEN] Port {port} - {service}"
+                    f"[OPEN] Port {port}"
                 )
 
                 write_log(
-                    f"OPEN Port {port} - {service}"
+                    f"OPEN Port {port}"
                 )
 
-            # Close socket
+                # Attempt banner grabbing
+                banner = grab_banner(
+                    target_ip,
+                    port
+                )
+
+                print(
+                    Fore.YELLOW +
+                    f"Banner: {banner}\n"
+                )
+
+                write_log(
+                    f"Banner on Port {port}: {banner}"
+                )
+
             scanner.close()
 
         except:
@@ -101,10 +138,37 @@ while True:
 
         target = input(
             Fore.WHITE +
-            "Enter target IP: "
+            "Enter target IP or domain: "
         )
 
-        scan_ports(target)
+        try:
+
+            start_port = int(
+                input(
+                    Fore.WHITE +
+                    "Start Port: "
+                )
+            )
+
+            end_port = int(
+                input(
+                    Fore.WHITE +
+                    "End Port: "
+                )
+            )
+
+            scan_ports(
+                target,
+                start_port,
+                end_port
+            )
+
+        except:
+
+            print(
+                Fore.RED +
+                "\nInvalid port range!"
+            )
 
     # Exit
     elif choice == "2":
