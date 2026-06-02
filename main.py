@@ -3,72 +3,84 @@ from colorama import init, Fore
 from datetime import datetime
 
 # Initialize colorama
-init()
+init(autoreset=True)
 
-# Logging function
+
 def write_log(message):
-
     with open("scan_log.txt", "a") as log_file:
-
-        timestamp = datetime.now()
+        timestamp = datetime.now().strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
 
         log_file.write(
             f"[{timestamp}] {message}\n"
         )
 
-# Banner grabbing function
-def grab_banner(target_ip, port):
+
+def grab_banner(ip, port):
 
     try:
 
-        scanner = socket.socket(
+        banner_socket = socket.socket(
             socket.AF_INET,
             socket.SOCK_STREAM
         )
 
-        scanner.settimeout(2)
+        banner_socket.settimeout(2)
 
-        scanner.connect((target_ip, port))
+        banner_socket.connect((ip, port))
 
-        banner = scanner.recv(1024)
+        banner = banner_socket.recv(
+            1024
+        ).decode(
+            errors="ignore"
+        ).strip()
 
-        scanner.close()
+        banner_socket.close()
 
-        return banner.decode().strip()
+        if banner:
+            return banner
+
+        return "No banner"
 
     except:
 
         return "No banner"
 
-# Port scanner function
+
 def scan_ports(target, start_port, end_port):
 
     try:
 
-        # Resolve hostname
-        target_ip = socket.gethostbyname(target)
-
-        print(
-            Fore.CYAN +
-            f"\nTarget IP: {target_ip}"
+        target_ip = socket.gethostbyname(
+            target
         )
 
-    except:
+    except socket.gaierror:
 
         print(
             Fore.RED +
-            "\nCould not resolve hostname!"
+            "\nCould not resolve hostname."
         )
 
         return
 
     print(
         Fore.CYAN +
-        f"\nScanning ports {start_port}-{end_port}...\n"
+        f"\nTarget IP: {target_ip}"
     )
 
-    # Scan ports
-    for port in range(start_port, end_port + 1):
+    print(
+        Fore.CYAN +
+        f"Scanning ports {start_port}-{end_port}...\n"
+    )
+
+    open_ports = 0
+
+    for port in range(
+        start_port,
+        end_port + 1
+    ):
 
         try:
 
@@ -83,8 +95,9 @@ def scan_ports(target, start_port, end_port):
                 (target_ip, port)
             )
 
-            # Open port
             if result == 0:
+
+                open_ports += 1
 
                 print(
                     Fore.GREEN +
@@ -95,7 +108,6 @@ def scan_ports(target, start_port, end_port):
                     f"OPEN Port {port}"
                 )
 
-                # Attempt banner grabbing
                 banner = grab_banner(
                     target_ip,
                     port
@@ -103,41 +115,62 @@ def scan_ports(target, start_port, end_port):
 
                 print(
                     Fore.YELLOW +
-                    f"Banner: {banner}\n"
+                    f"Banner: {banner}"
                 )
 
                 write_log(
-                    f"Banner on Port {port}: {banner}"
+                    f"Banner Port {port}: {banner}"
                 )
 
             scanner.close()
 
-        except:
+        except Exception as error:
 
             print(
                 Fore.RED +
-                f"Error scanning port {port}"
+                f"Error on port {port}: {error}"
             )
 
-            write_log(
-                f"ERROR scanning port {port}"
-            )
+    print(
+        Fore.CYAN +
+        "\n========== SCAN COMPLETE =========="
+    )
 
-# Main loop
+    print(
+        Fore.GREEN +
+        f"Open Ports Found: {open_ports}"
+    )
+
+    write_log(
+        f"Scan finished. Open Ports: {open_ports}"
+    )
+
+
 while True:
 
-    print(Fore.CYAN + "\n=== Port Scanner ===")
+    print(
+        Fore.CYAN +
+        "\n=== Port Scanner ==="
+    )
 
-    print(Fore.YELLOW + "1. Scan Target")
-    print(Fore.YELLOW + "2. Exit")
+    print(
+        Fore.YELLOW +
+        "1. Scan Target"
+    )
 
-    choice = input(Fore.WHITE + "Choose option: ")
+    print(
+        Fore.YELLOW +
+        "2. Exit"
+    )
 
-    # Scan target
+    choice = input(
+        Fore.WHITE +
+        "Choose option: "
+    )
+
     if choice == "1":
 
         target = input(
-            Fore.WHITE +
             "Enter target IP or domain: "
         )
 
@@ -145,17 +178,33 @@ while True:
 
             start_port = int(
                 input(
-                    Fore.WHITE +
                     "Start Port: "
                 )
             )
 
             end_port = int(
                 input(
-                    Fore.WHITE +
                     "End Port: "
                 )
             )
+
+            if start_port < 1 or end_port > 65535:
+
+                print(
+                    Fore.RED +
+                    "\nPorts must be between 1 and 65535."
+                )
+
+                continue
+
+            if start_port > end_port:
+
+                print(
+                    Fore.RED +
+                    "\nStart port cannot be greater than end port."
+                )
+
+                continue
 
             scan_ports(
                 target,
@@ -163,23 +212,25 @@ while True:
                 end_port
             )
 
-        except:
+        except ValueError:
 
             print(
                 Fore.RED +
-                "\nInvalid port range!"
+                "\nPlease enter valid port numbers."
             )
 
-    # Exit
     elif choice == "2":
 
-        print(Fore.CYAN + "Goodbye!")
+        print(
+            Fore.CYAN +
+            "\nGoodbye!"
+        )
+
         break
 
-    # Invalid option
     else:
 
         print(
             Fore.RED +
-            "\nInvalid choice!"
+            "\nInvalid choice."
         )
